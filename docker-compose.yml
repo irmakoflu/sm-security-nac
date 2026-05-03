@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # Veritabanı Servisi (PostgreSQL 18)
+  nac_postgres_final:
+    image: postgres:18-alpine
+    container_name: nac_postgres_final
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # Veritabanının hazır olup olmadığını kontrol eder
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nac_final_net
+
+  # Önbellek Servisi (Redis 8)
+  nac_redis_final:
+    image: redis:8-alpine
+    container_name: nac_redis_final
+    healthcheck:
+      # Redis'in yanıt verip vermediğini kontrol eder
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nac_final_net
+
+  # FastAPI Policy Engine Servisi (Python 3.13)
+  api_final:
+    build: ./api
+    container_name: nac_api_final
+    env_file: .env
+    ports:
+      - "8000:8000"
+    healthcheck:
+     test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
+     interval: 10s
+     timeout: 5s
+     retries: 5  
+    depends_on:
+      nac_postgres_final:
+        condition: service_healthy
+      nac_redis_final:
+        condition: service_healthy
+    networks:
+      - nac_final_net
+
+  # FreeRADIUS Servisi (v3.2)
+  freeradius_final:
+    build: ./radius
+    container_name: nac_freeradius_final
+    ports:
+      - "1812:1812/udp" # Auth Portu
+      - "1813:1813/udp" # Acct Portu
+    depends_on:
+      api_final:
+       condition: service_healthy 
+    networks:
+      - nac_final_net
+
+# Özel ağ tanımı
+networks:
+  nac_final_net:
+    driver: bridge
+
+volumes:
+  postgres_data:  
