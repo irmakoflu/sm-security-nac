@@ -1,0 +1,54 @@
+server default {
+    listen {
+        type = auth
+        ipaddr = *
+        port = 0
+    }
+    listen {
+        type = acct
+        ipaddr = *
+        port = 0
+    }
+
+    authorize {
+        filter_username
+        preprocess
+
+        # MAB kontrolü — Calling-Station-Id varsa MAC auth dene
+        if (&Calling-Station-Id && &User-Name == &Calling-Station-Id) {
+            update control {
+                Auth-Type := Accept
+            }
+            update reply {
+                Reply-Message := "MAB flow"
+            }
+        }
+        else {
+            rest
+            if (ok || updated) {
+                update control {
+                    Auth-Type := Accept
+                }
+            }
+            else {
+                reject
+            }
+        }
+    }
+
+    authenticate {
+        Auth-Type Accept {
+            ok
+        }
+    }
+
+    post-auth {
+        Post-Auth-Type REJECT {
+            attr_filter.access_reject
+        }
+    }
+
+    accounting {
+        rest
+    }
+}
