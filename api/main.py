@@ -252,3 +252,24 @@ async def get_active_sessions():
         "active_sessions_count": len(sessions),
         "sessions": sessions
     }
+@app.get("/accounting/history")
+async def get_accounting_history(db: Session = Depends(get_db)):
+    """Tüm accounting kayıtlarını döner."""
+    
+    records = db.query(RadAcct).order_by(RadAcct.acctstarttime.desc()).all()
+    result = []
+    
+    for r in records:
+        result.append({
+            "username": r.username,
+            "session_id": r.acctsessionid,
+            "nas_ip": r.nasipaddress,
+            "status": r.acctstatustype,
+            "start_time": r.acctstarttime.isoformat() if r.acctstarttime else None,
+            "stop_time": r.acctstoptime.isoformat() if r.acctstoptime else None,
+            "duration_seconds": r.acctsessiontime,
+            "input_octets": r.inputoctets,
+            "output_octets": r.outputoctets
+        })
+    
+    return {"records": result, "total": len(result)}
